@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>확정수정</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --bg2: var(--tg-theme-secondary-bg-color, #f2f3f5);
+    --text: var(--tg-theme-text-color, #1c1c1e);
+    --hint: var(--tg-theme-hint-color, #8a8a8e);
+    --accent: var(--tg-theme-button-color, #2f7de1);
+    --accent-text: var(--tg-theme-button-text-color, #ffffff);
+    --danger: var(--tg-theme-destructive-text-color, #d93b3b);
+    --line: color-mix(in srgb, var(--hint) 28%, transparent);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg2); color: var(--text);
+         font: 15px/1.45 -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
+  main { padding: 12px 16px 96px; max-width: 560px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 8px 4px 2px; }
+  .sub { color: var(--hint); font-size: 13px; margin: 0 4px 14px; }
+  section { background: var(--bg); border-radius: 14px; padding: 4px 14px; margin-bottom: 14px; }
+  section > h2 { font-size: 13px; font-weight: 600; color: var(--hint); margin: 12px 0 2px; letter-spacing: .02em; }
+  .row { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; }
+  label { display: block; font-size: 13px; color: var(--hint); margin-bottom: 6px; }
+  input[type=text], input[type=tel], input[type=date], input[type=number] {
+    width: 100%; border: 1px solid var(--line); border-radius: 10px; background: var(--bg2);
+    color: var(--text); padding: 10px 12px; font: inherit; }
+  input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border: 1px solid var(--line); background: var(--bg2); color: var(--text); border-radius: 999px;
+          padding: 7px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+  .chip[aria-pressed=true] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  .inline { display: flex; gap: 8px; align-items: center; }
+  .inline input { flex: 1; }
+  .help { font-size: 12px; color: var(--hint); margin-top: 6px; }
+  .err { color: var(--danger); font-size: 13px; margin: 0 4px 10px; min-height: 1em; }
+  pre { white-space: pre-wrap; word-break: break-all; background: var(--bg); border-radius: 14px; padding: 12px 14px;
+        font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; margin: 0 0 14px; }
+  .fallback { display: none; position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+              background: var(--bg); border-top: 1px solid var(--line); }
+  .fallback button { width: 100%; border: 0; border-radius: 12px; padding: 14px; font: inherit; font-weight: 600;
+                     background: var(--accent); color: var(--accent-text); }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>확정수정</h1>
+  <p class="sub">채운 칸만 바뀝니다. 보내면 PC가 대상 주문을 찾아 한 번 더 확인을 받습니다.</p>
+
+  <section>
+    <h2>어느 주문</h2>
+    <div class="row">
+      <label for="store">매장</label>
+      <input id="store" type="text" placeholder="예: 밀양, 과천협회, D00256" autocomplete="off">
+    </div>
+    <div class="row">
+      <label for="rep">영업사원 (매장 대신)</label>
+      <input id="rep" type="text" placeholder="사번 또는 이름" autocomplete="off">
+    </div>
+    <div class="row">
+      <label>날짜</label>
+      <div class="chips" data-group="dayq">
+        <button class="chip" data-v="오늘" aria-pressed="true">오늘</button>
+        <button class="chip" data-v="어제" aria-pressed="false">어제</button>
+        <button class="chip" data-v="그제" aria-pressed="false">그제</button>
+        <button class="chip" data-v="pick" aria-pressed="false">날짜 고르기</button>
+      </div>
+      <input id="day" type="date" class="hidden" style="margin-top:8px">
+    </div>
+    <div class="row">
+      <label>사업부</label>
+      <div class="chips" data-group="div">
+        <button class="chip" data-v="" aria-pressed="true">둘 다</button>
+        <button class="chip" data-v="용품" aria-pressed="false">용품</button>
+        <button class="chip" data-v="의류" aria-pressed="false">의류</button>
+      </div>
+    </div>
+    <div class="row">
+      <label for="no">주문번호</label>
+      <div class="inline">
+        <input id="no" type="text" inputmode="numeric" placeholder="예: 233, 234 (비우면 전부)">
+        <button class="chip" id="latest" aria-pressed="false">최근</button>
+      </div>
+    </div>
+    <div class="row">
+      <label>주문구분</label>
+      <div class="chips" data-group="kind">
+        <button class="chip" data-v="" aria-pressed="true">전체</button>
+        <button class="chip" data-v="일반주문" aria-pressed="false">일반주문</button>
+        <button class="chip" data-v="대회납품주문" aria-pressed="false">대회납품주문</button>
+      </div>
+    </div>
+    <div class="row">
+      <label for="prod">상품코드로 좁히기</label>
+      <input id="prod" type="text" placeholder="예: YS2263TH002" autocomplete="off" autocapitalize="characters">
+    </div>
+  </section>
+
+  <section>
+    <h2>배송</h2>
+    <div class="row"><label for="addr">주소 (도로명)</label><input id="addr" type="text" placeholder="예: 경기 과천시 통영로 5"></div>
+    <div class="row"><label for="place">상세 주소 · 주소지명</label><input id="place" type="text" placeholder="예: 과천시민회관"></div>
+    <div class="row"><label for="tel">연락처</label><input id="tel" type="tel" placeholder="010-0000-0000"></div>
+    <div class="row"><label for="hp">핸드폰</label><input id="hp" type="tel" placeholder="010-0000-0000"></div>
+    <div class="row">
+      <label for="who">수령자</label>
+      <div class="inline">
+        <input id="who" type="text" placeholder="이름">
+        <button class="chip" id="whoGroup" aria-pressed="false">구분</button>
+      </div>
+      <p class="help">'구분'을 누르면 수익성 파일의 구분(대회 1등·2등 등)으로 자동 입력</p>
+    </div>
+    <div class="row"><label for="memo">비고</label><input id="memo" type="text"></div>
+  </section>
+
+  <section>
+    <h2>가격</h2>
+    <div class="row">
+      <div class="chips" data-group="price">
+        <button class="chip" data-v="" aria-pressed="true">안 바꿈</button>
+        <button class="chip" data-v="rate" aria-pressed="false">할인율</button>
+        <button class="chip" data-v="unit" aria-pressed="false">단가</button>
+        <button class="chip" data-v="납품가" aria-pressed="false">납품가</button>
+        <button class="chip" data-v="최근" aria-pressed="false">최근 단가</button>
+      </div>
+      <input id="priceNum" type="number" inputmode="decimal" class="hidden" style="margin-top:8px">
+      <div id="sinceBox" class="hidden" style="margin-top:8px">
+        <label for="since">최근 단가를 찾을 시작 날짜 (비우면 90일 전)</label>
+        <input id="since" type="date">
+      </div>
+    </div>
+  </section>
+
+  <p class="err" id="err"></p>
+  <pre id="preview"></pre>
+</main>
+<div class="fallback" id="fallback"><button id="copyBtn">양식 글 복사 (텔레그램 밖에서 열렸어요)</button></div>
+
+<script>
+(function () {
+  var tg = window.Telegram && window.Telegram.WebApp;
+  var inTelegram = !!(tg && tg.initData);
+  var $ = function (id) { return document.getElementById(id); };
+  var state = { dayq: '오늘', div: '', kind: '', price: '' };
+
+  if (tg) { tg.ready(); tg.expand(); }
+
+  // 칩 묶음: 하나만 선택
+  document.querySelectorAll('[data-group]').forEach(function (g) {
+    g.addEventListener('click', function (e) {
+      var b = e.target.closest('.chip'); if (!b) return;
+      e.preventDefault();
+      g.querySelectorAll('.chip').forEach(function (c) { c.setAttribute('aria-pressed', c === b ? 'true' : 'false'); });
+      state[g.dataset.group] = b.dataset.v;
+      if (g.dataset.group === 'dayq') $('day').classList.toggle('hidden', b.dataset.v !== 'pick');
+      if (g.dataset.group === 'price') {
+        var num = b.dataset.v === 'rate' || b.dataset.v === 'unit';
+        $('priceNum').classList.toggle('hidden', !num);
+        $('priceNum').placeholder = b.dataset.v === 'rate' ? '예: 60 (60% 할인)' : '예: 35400';
+        $('sinceBox').classList.toggle('hidden', b.dataset.v !== '최근');
+      }
+      update();
+    });
+  });
+  // 켜고 끄는 칩
+  [['latest', 'no', '최근'], ['whoGroup', 'who', '구분']].forEach(function (p) {
+    $(p[0]).addEventListener('click', function (e) {
+      e.preventDefault();
+      var on = this.getAttribute('aria-pressed') !== 'true';
+      this.setAttribute('aria-pressed', on ? 'true' : 'false');
+      $(p[1]).value = on ? p[2] : '';
+      $(p[1]).disabled = on;
+      update();
+    });
+  });
+  document.querySelectorAll('input').forEach(function (i) { i.addEventListener('input', update); });
+
+  function v(id) { return ($(id).value || '').replace(/[\r\n]+/g, ' ').trim(); }
+
+  function build() {
+    var lines = ['확정수정'], err = '';
+    var add = function (k, val) { if (val) lines.push(k + ': ' + val); };
+    add('매장', v('store'));
+    add('영업사원', v('rep'));
+    var day = state.dayq === 'pick' ? v('day') : state.dayq;
+    if (state.dayq === 'pick' && !day) err = '날짜를 골라 주세요.';
+    add('날짜', day);
+    add('사업부', state.div);
+    add('주문번호', v('no'));
+    add('주문구분', state.kind);
+    add('상품', v('prod').toUpperCase());
+    var changes = lines.length;
+    add('주소', v('addr'));
+    add('주소지명', v('place'));
+    add('연락처', v('tel'));
+    add('핸드폰', v('hp'));
+    add('수령자', v('who'));
+    add('비고', v('memo'));
+    if (state.price === 'rate' || state.price === 'unit') {
+      var n = v('priceNum');
+      if (!n) err = err || (state.price === 'rate' ? '할인율 숫자를 넣어 주세요.' : '단가 숫자를 넣어 주세요.');
+      add(state.price === 'rate' ? '할인율' : '단가', n);
+    } else if (state.price) {
+      add('단가', state.price);
+      if (state.price === '최근') add('최근부터', v('since'));
+    }
+    if (!v('store') && !v('rep')) err = err || '매장이나 영업사원 중 하나는 넣어 주세요.';
+    else if (lines.length === changes) err = err || '바꿀 칸(배송·가격)을 하나 이상 채워 주세요.';
+    return { text: lines.join('\n'), err: err };
+  }
+
+  function update() {
+    var r = build();
+    $('preview').textContent = r.text;
+    $('err').textContent = r.err;
+    if (inTelegram) {
+      tg.MainButton.setText('확정수정 보내기');
+      if (r.err) { tg.MainButton.disable(); tg.MainButton.setParams({ is_active: false }); }
+      else { tg.MainButton.enable(); tg.MainButton.setParams({ is_active: true }); }
+      tg.MainButton.show();
+    }
+  }
+
+  if (inTelegram) {
+    tg.MainButton.onClick(function () {
+      var r = build();
+      if (r.err) { $('err').textContent = r.err; return; }
+      tg.sendData(r.text);          // 봇 대화방으로 전송 → PC 프로그램이 '확정수정' 양식으로 처리
+    });
+  } else {
+    $('fallback').style.display = 'block';
+    $('copyBtn').addEventListener('click', function () {
+      var r = build();
+      if (r.err) { $('err').textContent = r.err; return; }
+      navigator.clipboard.writeText(r.text).then(function () { $('copyBtn').textContent = '복사했어요. 텔레그램 봇에 붙여넣어 보내세요'; });
+    });
+  }
+  update();
+})();
+</script>
+</body>
+</html>
