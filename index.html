@@ -66,7 +66,7 @@
     <button data-go="order">🛒 주문등록<small>매장·상품·수량 채우기</small></button>
     <button data-go="confirm">📝 확정수정<small>배송·가격 고치기</small></button>
     <button data-go="stock">📦 재고 조회<small>받은 파일 · ERP 실시간 · 안전재고</small></button>
-    <button class="soon" disabled>🔎 확정조회<small>준비 중</small></button>
+    <button data-go="cquery">🔎 확정조회<small>주문확정 지금 값 보기</small></button>
     <button class="soon" disabled>💰 회수일<small>준비 중</small></button>
   </div>
   <h2 style="font-size:13px;color:var(--hint);margin:6px 4px">바로 보내기</h2>
@@ -198,6 +198,42 @@
   </section>
 </div>
 
+<div id="page-cquery" class="page hidden">
+  <button class="back" data-go="home">‹ 메뉴</button>
+  <h1>확정조회</h1>
+  <p class="sub">ERP 주문확정에서 주문마다 지금 값(주소·수령자·비고·단가·할인율)을 읽어 봇이 보내 줍니다. 아무것도 바꾸지 않습니다.</p>
+  <section>
+    <div class="row"><label for="cstore">매장</label><input id="cstore" type="text" placeholder="비우면 내 담당 전체 · 예: 밀양, 원주점, D00690" autocomplete="off"></div>
+    <div class="row">
+      <label>날짜</label>
+      <div class="chips" data-group="cday">
+        <button class="chip" data-v="오늘" aria-pressed="true">오늘</button>
+        <button class="chip" data-v="어제" aria-pressed="false">어제</button>
+        <button class="chip" data-v="그제" aria-pressed="false">그제</button>
+        <button class="chip" data-v="pick" aria-pressed="false">날짜 고르기</button>
+      </div>
+      <input id="cdayPick" type="date" class="hidden" style="margin-top:8px">
+    </div>
+    <div class="row">
+      <label>사업부</label>
+      <div class="chips" data-group="cdiv">
+        <button class="chip" data-v="" aria-pressed="true">둘 다</button>
+        <button class="chip" data-v="용품" aria-pressed="false">용품</button>
+        <button class="chip" data-v="의류" aria-pressed="false">의류</button>
+      </div>
+    </div>
+    <div class="row">
+      <label>주문구분</label>
+      <div class="chips" data-group="ckind">
+        <button class="chip" data-v="" aria-pressed="true">전체</button>
+        <button class="chip" data-v="일반주문" aria-pressed="false">일반주문</button>
+        <button class="chip" data-v="대회납품주문" aria-pressed="false">대회납품주문</button>
+        <button class="chip" data-v="단체주문" aria-pressed="false">단체주문</button>
+      </div>
+    </div>
+  </section>
+</div>
+
 <div id="page-stock" class="page hidden">
   <button class="back" data-go="home">‹ 메뉴</button>
   <h1>재고 조회</h1>
@@ -232,7 +268,7 @@
   // 텔레그램 밖(일반 브라우저)이면 platform이 'unknown' → 그것으로 구분
   var inTelegram = !!(tg && (tg.initData || (tg.platform && tg.platform !== 'unknown')));
   var $ = function (id) { return document.getElementById(id); };
-  var state = { page: 'home', dayq: '오늘', div: '', kind: '', price: '', okind: '', smode: '재고' };
+  var state = { page: 'home', dayq: '오늘', div: '', kind: '', price: '', okind: '', smode: '재고', cday: '오늘', cdiv: '', ckind: '' };
 
   if (tg) { tg.ready(); tg.expand(); }
 
@@ -251,6 +287,7 @@
         $('sinceBox').classList.toggle('hidden', b.dataset.v !== '최근');
       }
       if (g.dataset.group === 'smode') smodeHelp();
+      if (g.dataset.group === 'cday') $('cdayPick').classList.toggle('hidden', b.dataset.v !== 'pick');
       update();
     });
   });
@@ -330,7 +367,15 @@
     return { text: state.smode + ' ' + q, err: q ? '' : '상품 코드나 이름을 넣어 주세요.' };
   }
 
+  // 확정조회 글: '확정조회 [매장] 날짜 [용품|의류] [주문구분]' — 매장을 비우면 PC가 내 영업사원 코드로 조회
+  function buildCquery() {
+    var day = state.cday === 'pick' ? v('cdayPick') : state.cday;
+    var t = ['확정조회', clean(v('cstore')), day, state.cdiv, state.ckind].filter(Boolean).join(' ');
+    return { text: t, err: day ? '' : '날짜를 골라 주세요.' };
+  }
+
   function build() {
+    if (state.page === 'cquery') return buildCquery();
     if (state.page === 'order') return buildOrder();
     if (state.page === 'stock') return buildStock();
     if (state.page !== 'confirm') return { text: '', err: '' };
@@ -378,7 +423,7 @@
     $('fallback').style.display = (!inTelegram && !home) ? 'block' : 'none';
     if (inTelegram) {
       if (home) { tg.MainButton.hide(); return; }
-      tg.MainButton.setText({ order: '주문 보내기', stock: '재고 조회 보내기' }[state.page] || '확정수정 보내기');
+      tg.MainButton.setText({ order: '주문 보내기', stock: '재고 조회 보내기', cquery: '확정조회 보내기' }[state.page] || '확정수정 보내기');
       if (r.err) { tg.MainButton.disable(); tg.MainButton.setParams({ is_active: false }); }
       else { tg.MainButton.enable(); tg.MainButton.setParams({ is_active: true }); }
       tg.MainButton.show();
