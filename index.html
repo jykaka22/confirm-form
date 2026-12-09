@@ -68,6 +68,7 @@
     <button data-go="stock">📦 재고 조회<small>받은 파일 · ERP 실시간 · 안전재고</small></button>
     <button data-go="cquery">🔎 확정조회<small>주문확정 지금 값 보기</small></button>
     <button data-go="recv">💰 회수일<small>이번 달 회수일·필요 입금</small></button>
+    <button data-go="deduct">➖ 안전재고 차감<small>영업1팀 안전재고 빼기</small></button>
   </div>
   <h2 style="font-size:13px;color:var(--hint);margin:6px 4px">바로 보내기</h2>
   <div class="menu">
@@ -248,6 +249,19 @@
   </section>
 </div>
 
+<div id="page-deduct" class="page hidden">
+  <button class="back" data-go="home">‹ 메뉴</button>
+  <h1>안전재고 차감</h1>
+  <p class="sub">영업1팀 안전재고에서 뺍니다. 보내면 봇이 상품·비고를 버튼으로 묻고, 저장 전에 '지금 → 바뀐 값'을 보여 주며 한 번 더 확인합니다 (테스트·취소 가능).</p>
+  <section>
+    <div class="row"><label for="dp">상품</label><input id="dp" type="text" placeholder="코드나 이름 · 예: 나노플레어 700 게임, YY1269SB022" autocomplete="off" autocapitalize="characters"></div>
+    <div class="row"><label for="dc">색</label><input id="dc" type="text" placeholder="없으면 비움 · 예: BK, BL" autocapitalize="characters"></div>
+    <div class="row"><label for="ds">사이즈</label><input id="ds" type="text" placeholder="없으면 비움 · 예: 270, 4U5, M" autocapitalize="characters"></div>
+    <div class="row"><label for="dq">수량</label><input id="dq" type="number" inputmode="numeric" min="1" placeholder="예: 1"></div>
+    <p class="help">한 번에 한 상품만 됩니다.</p>
+  </section>
+</div>
+
 <div id="page-stock" class="page hidden">
   <button class="back" data-go="home">‹ 메뉴</button>
   <h1>재고 조회</h1>
@@ -402,7 +416,17 @@
     return { text: t.join(' '), err: err };
   }
 
+  // 차감 글: '차감 상품 색 사이즈 N개' (한 상품씩)
+  function buildDeduct() {
+    var p = clean(v('dp')), q = clean(v('dq')), err = '';
+    if (!p) err = '상품을 넣어 주세요.';
+    else if (!/^[1-9][0-9]*$/.test(q)) err = '수량을 1 이상 숫자로 넣어 주세요.';
+    var t = ['차감', p.toUpperCase(), clean(v('dc')).toUpperCase(), clean(v('ds')).toUpperCase()].filter(Boolean).join(' ') + (q ? ' ' + q + '개' : '');
+    return { text: t, err: err };
+  }
+
   function build() {
+    if (state.page === 'deduct') return buildDeduct();
     if (state.page === 'recv') return buildRecv();
     if (state.page === 'cquery') return buildCquery();
     if (state.page === 'order') return buildOrder();
@@ -452,7 +476,7 @@
     $('fallback').style.display = (!inTelegram && !home) ? 'block' : 'none';
     if (inTelegram) {
       if (home) { tg.MainButton.hide(); return; }
-      tg.MainButton.setText({ order: '주문 보내기', stock: '재고 조회 보내기', cquery: '확정조회 보내기', recv: '회수일 보내기' }[state.page] || '확정수정 보내기');
+      tg.MainButton.setText({ order: '주문 보내기', stock: '재고 조회 보내기', cquery: '확정조회 보내기', recv: '회수일 보내기', deduct: '차감 보내기' }[state.page] || '확정수정 보내기');
       if (r.err) { tg.MainButton.disable(); tg.MainButton.setParams({ is_active: false }); }
       else { tg.MainButton.enable(); tg.MainButton.setParams({ is_active: true }); }
       tg.MainButton.show();
