@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>확정수정</title>
+<title>업무 화면</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root {
@@ -46,10 +46,40 @@
   .fallback button { width: 100%; border: 0; border-radius: 12px; padding: 14px; font: inherit; font-weight: 600;
                      background: var(--accent); color: var(--accent-text); }
   .hidden { display: none; }
+  .menu { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .menu button { border: 0; border-radius: 14px; background: var(--bg); color: var(--text); padding: 16px 12px; font: inherit;
+                 font-weight: 600; text-align: left; cursor: pointer; }
+  .menu button small { display: block; font-weight: 400; color: var(--hint); font-size: 12px; margin-top: 4px; }
+  .menu button.soon { opacity: .45; }
+  .back { border: 0; background: none; color: var(--accent); font: inherit; padding: 4px 0; cursor: pointer; }
+  .item { display: grid; grid-template-columns: 2.2fr 1fr 1fr 0.9fr 28px; gap: 6px; align-items: center; margin-bottom: 8px; }
+  .item input { padding: 9px 8px; }
+  .item .del { border: 0; background: none; color: var(--hint); font-size: 18px; cursor: pointer; }
 </style>
 </head>
 <body>
 <main>
+<div id="page-home" class="page">
+  <h1>업무 화면</h1>
+  <p class="sub">고르면 화면이 열리거나, 바로 봇에 명령을 보냅니다. 바꾸는 일은 봇이 한 번 더 확인합니다.</p>
+  <div class="menu">
+    <button data-go="order">🛒 주문등록<small>매장·상품·수량 채우기</small></button>
+    <button data-go="confirm">📝 확정수정<small>배송·가격 고치기</small></button>
+    <button class="soon" disabled>📦 재고 조회<small>준비 중</small></button>
+    <button class="soon" disabled>🔎 확정조회<small>준비 중</small></button>
+    <button class="soon" disabled>💰 회수일<small>준비 중</small></button>
+  </div>
+  <h2 style="font-size:13px;color:var(--hint);margin:6px 4px">바로 보내기</h2>
+  <div class="menu">
+    <button data-cmd="점검">🌅 점검<small>ERP 점검 (읽기만)</small></button>
+    <button data-cmd="재고받기">🔄 재고받기<small>창고재고 새로 받기</small></button>
+    <button data-cmd="상태">📊 상태<small>PC·ERP 상태</small></button>
+    <button data-cmd="보류">📂 보류<small>보류한 주문서 넣기</small></button>
+  </div>
+</div>
+
+<div id="page-confirm" class="page hidden">
+  <button class="back" data-go="home">‹ 메뉴</button>
   <h1>확정수정</h1>
   <p class="sub">채운 칸만 바뀝니다. 보내면 PC가 대상 주문을 찾아 한 번 더 확인을 받습니다.</p>
 
@@ -137,11 +167,42 @@
     </div>
   </section>
 
+</div>
+
+<div id="page-order" class="page hidden">
+  <button class="back" data-go="home">‹ 메뉴</button>
+  <h1>주문등록</h1>
+  <p class="sub">보내면 PC가 매장·상품을 찾고(여러 개면 봇이 버튼으로 물어봄) 재고를 확인한 뒤, 저장 전에 한 번 더 확인을 받습니다.</p>
+  <section>
+    <div class="row"><label for="ostore">매장</label><input id="ostore" type="text" placeholder="예: 강동점, 원주점, D00690" autocomplete="off"></div>
+    <div class="row">
+      <label>주문구분</label>
+      <div class="chips" data-group="okind">
+        <button class="chip" data-v="" aria-pressed="true">일반</button>
+        <button class="chip" data-v="대회납품" aria-pressed="false">대회납품</button>
+        <button class="chip" data-v="단체" aria-pressed="false">단체</button>
+        <button class="chip" data-v="단체 추가" aria-pressed="false">단체추가</button>
+      </div>
+    </div>
+  </section>
+  <section>
+    <h2>상품 (상품 · 색 · 사이즈 · 수량)</h2>
+    <div class="row">
+      <div id="items"></div>
+      <button class="chip" id="addItem">+ 줄 추가</button>
+      <p class="help">상품은 코드나 이름 (예: 265AA002, 나노플레어 700). 색·사이즈는 없으면 비워 두세요.</p>
+    </div>
+  </section>
+  <section>
+    <div class="row"><label for="omemo">비고</label><input id="omemo" type="text" placeholder="예: 직배 요청"></div>
+  </section>
+</div>
+
   <p class="err" id="err"></p>
   <pre id="preview"></pre>
   <p class="sub" id="envInfo" style="font-size:11px"></p>
 </main>
-<div class="fallback" id="fallback"><button id="copyBtn">양식 글 복사 (텔레그램 밖에서 열렸어요)</button></div>
+<div class="fallback" id="fallback"><button id="copyBtn">글 복사 (텔레그램 밖에서 열렸어요)</button></div>
 
 <script>
 (function () {
@@ -150,7 +211,7 @@
   // 텔레그램 밖(일반 브라우저)이면 platform이 'unknown' → 그것으로 구분
   var inTelegram = !!(tg && (tg.initData || (tg.platform && tg.platform !== 'unknown')));
   var $ = function (id) { return document.getElementById(id); };
-  var state = { dayq: '오늘', div: '', kind: '', price: '' };
+  var state = { page: 'home', dayq: '오늘', div: '', kind: '', price: '', okind: '' };
 
   if (tg) { tg.ready(); tg.expand(); }
 
@@ -182,11 +243,64 @@
       update();
     });
   });
-  document.querySelectorAll('input').forEach(function (i) { i.addEventListener('input', update); });
+  document.addEventListener('input', function (e) { if (e.target.tagName === 'INPUT') update(); });
+
+  // 화면 이동
+  function go(p) {
+    state.page = p;
+    document.querySelectorAll('.page').forEach(function (el) { el.classList.toggle('hidden', el.id !== 'page-' + p); });
+    window.scrollTo(0, 0);
+    update();
+  }
+  document.querySelectorAll('[data-go]').forEach(function (b) {
+    b.addEventListener('click', function (e) { e.preventDefault(); go(b.dataset.go); });
+  });
+  // 바로 보내기 (입력 없는 명령)
+  document.querySelectorAll('[data-cmd]').forEach(function (b) {
+    b.addEventListener('click', function (e) { e.preventDefault(); send(b.dataset.cmd); });
+  });
+
+  // 주문 상품 줄
+  function addItem(p, c, sz, q) {
+    var d = document.createElement('div'); d.className = 'item';
+    d.innerHTML = '<input class="p" type="text" placeholder="상품" autocomplete="off" autocapitalize="characters">' +
+      '<input class="c" type="text" placeholder="색" autocapitalize="characters"><input class="s" type="text" placeholder="사이즈" autocapitalize="characters">' +
+      '<input class="q" type="number" inputmode="numeric" min="1" placeholder="수량"><button class="del" title="줄 지우기">×</button>';
+    d.querySelector('.p').value = p || ''; d.querySelector('.c').value = c || ''; d.querySelector('.s').value = sz || ''; d.querySelector('.q').value = q || '';
+    d.querySelector('.del').addEventListener('click', function (e) { e.preventDefault(); d.remove(); update(); });
+    $('items').appendChild(d);
+  }
+  $('addItem').addEventListener('click', function (e) { e.preventDefault(); addItem(); update(); });
+  addItem();
 
   function v(id) { return ($(id).value || '').replace(/[\r\n]+/g, ' ').trim(); }
 
+  // 주문 글: '주문 [대회납품|단체] 매장 상품 색 사이즈 N개, 상품 … N개 비고 …' (텔레그램에 직접 쓰는 것과 같은 모양)
+  function clean(t) { return String(t || '').replace(/[,\n\r]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function buildOrder() {
+    var err = '', parts = [];
+    var store = clean(v('ostore'));
+    if (!store) err = '매장을 넣어 주세요.';
+    var rows = document.querySelectorAll('#items .item');
+    rows.forEach(function (r, i) {
+      var p = clean(r.querySelector('.p').value), c = clean(r.querySelector('.c').value), sz = clean(r.querySelector('.s').value),
+          q = clean(r.querySelector('.q').value);
+      if (!p && !c && !sz && !q) return;
+      if (!p) { err = err || (i + 1) + '번째 줄: 상품을 넣어 주세요.'; return; }
+      if (!/^[1-9][0-9]*$/.test(q)) { err = err || (i + 1) + '번째 줄: 수량을 1 이상 숫자로 넣어 주세요.'; return; }
+      parts.push([p.toUpperCase(), c.toUpperCase(), sz.toUpperCase()].filter(Boolean).join(' ') + ' ' + q + '개');
+    });
+    if (!parts.length) err = err || '상품 줄을 하나 이상 채워 주세요.';
+    var head = '주문' + (state.okind ? ' ' + state.okind : '') + ' ' + store;
+    var text = head + ' ' + parts.join(', ');
+    var memo = clean(v('omemo'));
+    if (memo) text += ' 비고 ' + memo;
+    return { text: text, err: err };
+  }
+
   function build() {
+    if (state.page === 'order') return buildOrder();
+    if (state.page !== 'confirm') return { text: '', err: '' };
     var lines = ['확정수정'], err = '';
     var add = function (k, val) { if (val) lines.push(k + ': ' + val); };
     add('매장', v('store'));
@@ -218,12 +332,20 @@
     return { text: lines.join('\n'), err: err };
   }
 
+  function send(text) {
+    if (inTelegram) { tg.sendData(text); return; }        // 봇 대화방으로 → PC 프로그램이 텔레그램 글과 똑같이 처리
+    navigator.clipboard.writeText(text).then(function () { $('err').textContent = '텔레그램 밖이라 글을 복사했어요: ' + text; });
+  }
+
   function update() {
-    var r = build();
+    var r = build(), home = state.page === 'home';
     $('preview').textContent = r.text;
+    $('preview').classList.toggle('hidden', home);
     $('err').textContent = r.err;
+    $('fallback').style.display = (!inTelegram && !home) ? 'block' : 'none';
     if (inTelegram) {
-      tg.MainButton.setText('확정수정 보내기');
+      if (home) { tg.MainButton.hide(); return; }
+      tg.MainButton.setText(state.page === 'order' ? '주문 보내기' : '확정수정 보내기');
       if (r.err) { tg.MainButton.disable(); tg.MainButton.setParams({ is_active: false }); }
       else { tg.MainButton.enable(); tg.MainButton.setParams({ is_active: true }); }
       tg.MainButton.show();
@@ -234,10 +356,9 @@
     tg.MainButton.onClick(function () {
       var r = build();
       if (r.err) { $('err').textContent = r.err; return; }
-      tg.sendData(r.text);          // 봇 대화방으로 전송 → PC 프로그램이 '확정수정' 양식으로 처리
+      send(r.text);
     });
   } else {
-    $('fallback').style.display = 'block';
     $('copyBtn').addEventListener('click', function () {
       var r = build();
       if (r.err) { $('err').textContent = r.err; return; }
@@ -245,7 +366,7 @@
     });
   }
   $('envInfo').textContent = '연결: ' + (tg ? (tg.platform || '?') + ' · v' + (tg.version || '?') + (tg.initData ? ' · initData 있음' : ' · initData 없음') : '텔레그램 스크립트 없음') + (inTelegram ? ' → 텔레그램 안' : ' → 텔레그램 밖');
-  update();
+  go('home');
 })();
 </script>
 </body>
