@@ -67,7 +67,7 @@
     <button data-go="confirm">📝 확정수정<small>배송·가격 고치기</small></button>
     <button data-go="stock">📦 재고 조회<small>받은 파일 · ERP 실시간 · 안전재고</small></button>
     <button data-go="cquery">🔎 확정조회<small>주문확정 지금 값 보기</small></button>
-    <button class="soon" disabled>💰 회수일<small>준비 중</small></button>
+    <button data-go="recv">💰 회수일<small>이번 달 회수일·필요 입금</small></button>
   </div>
   <h2 style="font-size:13px;color:var(--hint);margin:6px 4px">바로 보내기</h2>
   <div class="menu">
@@ -234,6 +234,20 @@
   </section>
 </div>
 
+<div id="page-recv" class="page hidden">
+  <button class="back" data-go="home">‹ 메뉴</button>
+  <h1>회수일</h1>
+  <p class="sub">PC가 ERP에서 이번 달 입금을 지금 받아, 회수일 대시보드 기준으로 이번 달 회수일과 목표까지 필요한 입금을 보내 줍니다. 아무것도 바꾸지 않습니다.</p>
+  <section>
+    <div class="row"><label for="rstore">매장</label><input id="rstore" type="text" placeholder="한 단어로 · 예: 진주, 속초, 원주" autocomplete="off"><p class="help">매장 이름은 첫 단어로만 찾아요. '요넥스'는 빼고 적어 주세요.</p></div>
+  </section>
+  <section>
+    <h2>입금 예정 (만원, 없으면 비움)</h2>
+    <div class="row"><label for="rpay1">용품</label><input id="rpay1" type="number" inputmode="decimal" min="0" placeholder="예: 800"></div>
+    <div class="row"><label for="rpay2">의류</label><input id="rpay2" type="number" inputmode="decimal" min="0" placeholder="예: 100"></div>
+  </section>
+</div>
+
 <div id="page-stock" class="page hidden">
   <button class="back" data-go="home">‹ 메뉴</button>
   <h1>재고 조회</h1>
@@ -374,7 +388,22 @@
     return { text: t, err: day ? '' : '날짜를 골라 주세요.' };
   }
 
+  // 회수일 글: '회수일 매장 [용품 N] [의류 N]' (N은 만원)
+  function buildRecv() {
+    var store = (clean(v('rstore')).replace(/^요넥스\s*/, '').split(' ')[0] || '').replace(/(.{2,})점$/, '$1'), err = '';   // '진주점' → '진주' (대시보드 이름이 '진주스포츠'여도 찾게)
+    var t = ['회수일', store];
+    [['용품', 'rpay1'], ['의류', 'rpay2']].forEach(function (d) {
+      var n = v(d[1]);
+      if (!n) return;
+      if (!/^[0-9]+(\.[0-9]+)?$/.test(n)) { err = err || d[0] + ' 입금은 숫자(만원)로 넣어 주세요.'; return; }
+      t.push(d[0] + ' ' + n);
+    });
+    if (!store) err = '매장을 넣어 주세요.';
+    return { text: t.join(' '), err: err };
+  }
+
   function build() {
+    if (state.page === 'recv') return buildRecv();
     if (state.page === 'cquery') return buildCquery();
     if (state.page === 'order') return buildOrder();
     if (state.page === 'stock') return buildStock();
@@ -423,7 +452,7 @@
     $('fallback').style.display = (!inTelegram && !home) ? 'block' : 'none';
     if (inTelegram) {
       if (home) { tg.MainButton.hide(); return; }
-      tg.MainButton.setText({ order: '주문 보내기', stock: '재고 조회 보내기', cquery: '확정조회 보내기' }[state.page] || '확정수정 보내기');
+      tg.MainButton.setText({ order: '주문 보내기', stock: '재고 조회 보내기', cquery: '확정조회 보내기', recv: '회수일 보내기' }[state.page] || '확정수정 보내기');
       if (r.err) { tg.MainButton.disable(); tg.MainButton.setParams({ is_active: false }); }
       else { tg.MainButton.enable(); tg.MainButton.setParams({ is_active: true }); }
       tg.MainButton.show();
