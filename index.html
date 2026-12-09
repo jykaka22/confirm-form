@@ -139,13 +139,16 @@
 
   <p class="err" id="err"></p>
   <pre id="preview"></pre>
+  <p class="sub" id="envInfo" style="font-size:11px"></p>
 </main>
 <div class="fallback" id="fallback"><button id="copyBtn">양식 글 복사 (텔레그램 밖에서 열렸어요)</button></div>
 
 <script>
 (function () {
   var tg = window.Telegram && window.Telegram.WebApp;
-  var inTelegram = !!(tg && tg.initData);
+  // 2026-12-09: 텔레그램 웹에서 [확정수정 화면] 버튼으로 열었는데 '텔레그램 밖' 복사 버튼이 나옴 → initData만 보면 아래 키보드 버튼으로 연 경우를 놓침
+  // 텔레그램 밖(일반 브라우저)이면 platform이 'unknown' → 그것으로 구분
+  var inTelegram = !!(tg && (tg.initData || (tg.platform && tg.platform !== 'unknown')));
   var $ = function (id) { return document.getElementById(id); };
   var state = { dayq: '오늘', div: '', kind: '', price: '' };
 
@@ -241,6 +244,7 @@
       navigator.clipboard.writeText(r.text).then(function () { $('copyBtn').textContent = '복사했어요. 텔레그램 봇에 붙여넣어 보내세요'; });
     });
   }
+  $('envInfo').textContent = '연결: ' + (tg ? (tg.platform || '?') + ' · v' + (tg.version || '?') + (tg.initData ? ' · initData 있음' : ' · initData 없음') : '텔레그램 스크립트 없음') + (inTelegram ? ' → 텔레그램 안' : ' → 텔레그램 밖');
   update();
 })();
 </script>
