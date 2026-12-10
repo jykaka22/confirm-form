@@ -45,7 +45,8 @@
               background: var(--bg); border-top: 1px solid var(--line); }
   .fallback button { width: 100%; border: 0; border-radius: 12px; padding: 14px; font: inherit; font-weight: 600;
                      background: var(--accent); color: var(--accent-text); }
-  .hidden { display: none; }
+  .range { display: flex; }
+  .hidden { display: none !important; }
   .menu { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
   .menu button { border: 0; border-radius: 14px; background: var(--bg); color: var(--text); padding: 16px 12px; font: inherit;
                  font-weight: 600; text-align: left; cursor: pointer; }
@@ -212,8 +213,13 @@
         <button class="chip" data-v="어제" aria-pressed="false">어제</button>
         <button class="chip" data-v="그제" aria-pressed="false">그제</button>
         <button class="chip" data-v="pick" aria-pressed="false">날짜 고르기</button>
+        <button class="chip" data-v="range" aria-pressed="false">기간</button>
       </div>
       <input id="cdayPick" type="date" class="hidden" style="margin-top:8px">
+      <div id="crange" class="hidden range" style="margin-top:8px;gap:6px;align-items:center">
+        <input id="cfrom" type="date" style="flex:1"> <span>~</span> <input id="cto" type="date" style="flex:1">
+      </div>
+      <p class="help hidden" id="crangeHelp">기간이면 주문마다 상품 줄을 PC 결과 폴더에 파일로 남기고, 봇은 건수·주문구분·달별 건수를 보내 줍니다 (10건 이하면 주문별 내용도). 길게 잡으면 몇 분 걸려요.</p>
     </div>
     <div class="row">
       <label>사업부</label>
@@ -316,6 +322,7 @@
       }
       if (g.dataset.group === 'smode') smodeHelp();
       if (g.dataset.group === 'cday') $('cdayPick').classList.toggle('hidden', b.dataset.v !== 'pick');
+      if (g.dataset.group === 'cday') { $('crange').classList.toggle('hidden', b.dataset.v !== 'range'); $('crangeHelp').classList.toggle('hidden', b.dataset.v !== 'range'); }
       update();
     });
   });
@@ -397,9 +404,15 @@
 
   // 확정조회 글: '확정조회 [매장] 날짜 [용품|의류] [주문구분]' — 매장을 비우면 PC가 내 영업사원 코드로 조회
   function buildCquery() {
-    var day = state.cday === 'pick' ? v('cdayPick') : state.cday;
+    var day = state.cday === 'pick' ? v('cdayPick') : state.cday, err = '';
+    if (state.cday === 'range') {
+      var f = v('cfrom'), t2 = v('cto');
+      day = (f && t2) ? f + '~' + t2 : '';
+      if (!day) err = '기간 시작과 끝을 골라 주세요.';
+      else if (f > t2) err = '시작 날짜가 끝 날짜보다 늦어요.';
+    } else if (!day) err = '날짜를 골라 주세요.';
     var t = ['확정조회', clean(v('cstore')), day, state.cdiv, state.ckind].filter(Boolean).join(' ');
-    return { text: t, err: day ? '' : '날짜를 골라 주세요.' };
+    return { text: t, err: err };
   }
 
   // 회수일 글: '회수일 매장 [용품 N] [의류 N]' (N은 만원)
